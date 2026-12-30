@@ -50,6 +50,7 @@ interface MobileShelfProps {
       key: string;
       tokenStart?: number;
       tokenEnd?: number;
+      withCommentary?: boolean;
     } | null,
   ) => void;
 

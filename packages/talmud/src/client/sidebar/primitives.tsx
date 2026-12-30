@@ -453,6 +453,8 @@ export type HighlightRange = {
   key: string;
   tokenStart?: number;
   tokenEnd?: number;
+  /** Light up the Rashi and Tosafot on this range too. */
+  withCommentary?: boolean;
 };
 
 export interface SpecialBlockProps {

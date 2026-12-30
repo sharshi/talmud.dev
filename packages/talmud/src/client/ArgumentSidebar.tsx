@@ -300,6 +300,7 @@ export interface ArgumentSidebarProps {
       key: string;
       tokenStart?: number;
       tokenEnd?: number;
+      withCommentary?: boolean;
     } | null,
   ) => void;
   onOpenRabbiSlug?: (slug: string) => void;
@@ -744,6 +745,7 @@ function ArgumentDetail(props: SpecialBlockProps): JSX.Element {
       key: move.fields.id,
       tokenStart: move.fields.tokenStart,
       tokenEnd: move.fields.tokenEnd,
+      withCommentary: true,
     });
   };
 
@@ -776,6 +778,7 @@ function ArgumentDetail(props: SpecialBlockProps): JSX.Element {
                             key: `stmt-${r.start}-${r.tokenStart ?? 0}`,
                             tokenStart: r.tokenStart,
                             tokenEnd: r.tokenEnd,
+                            withCommentary: true,
                           }
                         : null,
                     )
@@ -799,6 +802,7 @@ function ArgumentDetail(props: SpecialBlockProps): JSX.Element {
                     key: `beat-${r.start}-${r.tokenStart ?? 0}`,
                     tokenStart: r.tokenStart,
                     tokenEnd: r.tokenEnd,
+                    withCommentary: true,
                   }
                 : null,
             )
@@ -1282,7 +1286,12 @@ function ArgumentOverviewMaps(props: SpecialBlockProps): JSX.Element {
       const { fi, sec } = v;
       const range =
         sec && typeof sec.startSegIdx === 'number' && typeof sec.endSegIdx === 'number'
-          ? { start: sec.startSegIdx, end: sec.endSegIdx, key: `section-${fi}` }
+          ? {
+              start: sec.startSegIdx,
+              end: sec.endSegIdx,
+              key: `section-${fi}`,
+              withCommentary: true,
+            }
           : null;
       const paint = () => {
         if (focused() === fi && selectedStmt() == null) props.onHighlightRange?.(range);
@@ -1307,6 +1316,7 @@ function ArgumentOverviewMaps(props: SpecialBlockProps): JSX.Element {
             key: m.fields.id,
             tokenStart: m.fields.tokenStart,
             tokenEnd: m.fields.tokenEnd,
+            withCommentary: true,
           }
         : null,
     );
@@ -1343,7 +1353,12 @@ function ArgumentOverviewMaps(props: SpecialBlockProps): JSX.Element {
   const sectionRange = (index: number): HighlightRange | null => {
     const sec = sections()[index];
     return sec && typeof sec.startSegIdx === 'number' && typeof sec.endSegIdx === 'number'
-      ? { start: sec.startSegIdx, end: sec.endSegIdx, key: `section-${index}` }
+      ? {
+          start: sec.startSegIdx,
+          end: sec.endSegIdx,
+          key: `section-${index}`,
+          withCommentary: true,
+        }
       : null;
   };
   const selectionRange = (): HighlightRange | null => {
@@ -1355,6 +1370,7 @@ function ArgumentOverviewMaps(props: SpecialBlockProps): JSX.Element {
           key: m.fields.id,
           tokenStart: m.fields.tokenStart,
           tokenEnd: m.fields.tokenEnd,
+          withCommentary: true,
         }
       : sectionRange(focused());
   };
@@ -1380,6 +1396,7 @@ function ArgumentOverviewMaps(props: SpecialBlockProps): JSX.Element {
               key: s.id,
               tokenStart: s.tokenStart,
               tokenEnd: s.tokenEnd,
+              withCommentary: true,
             }
           : sectionRange(target.section),
     );
@@ -1735,6 +1752,7 @@ function ArgumentOverviewPreview(props: SpecialBlockProps): JSX.Element {
                 start: sec.startSegIdx,
                 end: sec.endSegIdx ?? sec.startSegIdx,
                 key: `overview-preview-${idx}`,
+                withCommentary: true,
               });
             }
           }}

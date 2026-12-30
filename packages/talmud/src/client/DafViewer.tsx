@@ -70,6 +70,7 @@ import ChecksPanel from './ChecksPanel';
 import type { CommentaryComment, CommentaryWork } from './CommentaryPicker';
 import { fetchCheckedGraph } from './checkedGraph';
 import {
+  type Comm,
   type CommentaryAnchorIndex,
   fetchCommentaryAnchorIndex,
   indexFromPieceKeys,
@@ -132,7 +133,8 @@ import type {
   Section,
   YerushalmiResult,
 } from './shapes';
-import { ACCENTS } from './sidebar/primitives';
+import { ACCENTS, type HighlightRange } from './sidebar/primitives';
+import { commentaryPiecesForRange } from './stepCommentary';
 import { TranslationPopup, type TranslationScope } from './TranslationPopup';
 import { TutorialBanner } from './TutorialBanner';
 import TypeProfilePanel from './TypeProfilePanel';
@@ -268,6 +270,8 @@ type RangeHighlightKind =
   | 'commentary'
   | 'commentary-active'
   | 'comm-anchor'
+  | 'section-rashi'
+  | 'section-tosafot'
   | 'user';
 
 // One continuous band per line of each range, painted into `overlay` against
@@ -1413,13 +1417,12 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
   // segment(s) — sub-segment precision when the LLM emitted token offsets
   // (see postProcessArgumentMove in the worker). Cleared on daf change
   // and on sidebar close.
-  const [argumentMoveHighlight, setArgumentMoveHighlight] = createSignal<{
-    start: number;
-    end: number;
-    key: string;
-    tokenStart?: number;
-    tokenEnd?: number;
-  } | null>(null);
+  const [argumentMoveHighlight, setArgumentMoveHighlight] = createSignal<HighlightRange | null>(
+    null,
+  );
+  // What the margin bar's hover preview covered, so leaving the bar gives an
+  // open section its highlight back.
+  let highlightBeforeSpineHover: HighlightRange | null = null;
   const [activeRabbi, setActiveRabbi] = createSignal<string | null>(null);
 
   // Bidirectional commentary anchor: clicking a daf word lights up the
@@ -2022,6 +2025,20 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
      *  Rashi/Tosafot piece anchors to. Populated only when
      *  commAnchorActive.direction === 'from-piece'. */
     const commAnchorRanges: Range[] = [];
+    // The Rashi and Tosafot on a highlighted section or step.
+    const sectionCommRanges: Record<Comm, Range[]> = { rashi: [], tosafot: [] };
+    const commentaryPieceRanges = (comm: Comm, key: string): Range[] =>
+      // Piece keys are "S:P" (digits + colon), so a literal selector is fine.
+      Array.from(
+        dafRootDiv.querySelectorAll<HTMLElement>(
+          `.daf-comm-piece[data-piece-key="${key}"][data-comm="${comm}"]`,
+        ),
+        (el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r;
+        },
+      );
 
     const collectRange = (
       range: Range,
@@ -2356,6 +2373,25 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
         );
         if (r) moveRanges.push(r);
       }
+      const index = commentaryAnchorIndex();
+      if (moveHL.withCommentary && index) {
+        const pieces = commentaryPiecesForRange(index, moveHL, {
+          segmentWords: (seg) =>
+            Array.from(
+              mainCol?.querySelectorAll(`.daf-word[data-seg="${seg}"]`) ?? [],
+              (el) => el.textContent ?? '',
+            ),
+          dibburHamatchil: (comm, key) =>
+            dafRootDiv.querySelector(
+              `.daf-comm-piece[data-piece-key="${key}"][data-comm="${comm}"] .daf-dh`,
+            )?.textContent ?? '',
+        });
+        for (const comm of ['rashi', 'tosafot'] as const) {
+          for (const key of pieces[comm]) {
+            sectionCommRanges[comm].push(...commentaryPieceRanges(comm, key));
+          }
+        }
+      }
     }
 
     // Daf↔commentary anchor — when the user clicks a Rashi/Tosafot piece,
@@ -2383,16 +2419,7 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
       // outline on a span that wraps across lines renders as a separate
       // broken-up box per line fragment, which reads as a glitch.
       for (const p of commActive.pieces) {
-        // Piece keys are "S:P" (digits + colon), so a literal selector is fine.
-        dafRootDiv
-          .querySelectorAll<HTMLElement>(
-            `.daf-comm-piece[data-piece-key="${p.key}"][data-comm="${p.comm}"]`,
-          )
-          .forEach((el) => {
-            const r = document.createRange();
-            r.selectNodeContents(el);
-            commAnchorRanges.push(r);
-          });
+        commAnchorRanges.push(...commentaryPieceRanges(p.comm, p.key));
       }
     }
 
@@ -2465,6 +2492,8 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
     paintRangeOverlay(overlay, dafRootDiv, pesukRanges, 'pesuk');
     paintRangeOverlay(overlay, dafRootDiv, rishonimRanges, 'rishonim');
     paintRangeOverlay(overlay, dafRootDiv, moveRanges, 'move');
+    paintRangeOverlay(overlay, dafRootDiv, sectionCommRanges.rashi, 'section-rashi');
+    paintRangeOverlay(overlay, dafRootDiv, sectionCommRanges.tosafot, 'section-tosafot');
     paintRangeOverlay(overlay, dafRootDiv, commAnchorRanges, 'comm-anchor');
 
     // User pieces — personal highlights painted under everything else's logic
@@ -2772,6 +2801,7 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
       void activePlace();
       void argumentMoveHighlight();
       void commAnchorActive();
+      void commentaryAnchorIndex();
       void userHighlights();
     },
     () => {
@@ -4644,14 +4674,20 @@ export default function DafViewer(props: DafViewerProps = {}): JSX.Element {
                           onSelect={(index) => setSidebar({ kind: 'argument-map', focus: index })}
                           onHover={(reg) => {
                             if (reg) {
+                              const cur = argumentMoveHighlight();
+                              if (!cur?.key.startsWith('spine-hover-'))
+                                highlightBeforeSpineHover = cur;
                               setArgumentMoveHighlight({
                                 start: reg.startSeg,
                                 end: reg.endSeg,
                                 key: `spine-hover-${reg.index}`,
+                                withCommentary: true,
                               });
                             } else {
                               setArgumentMoveHighlight((cur) =>
-                                cur?.key.startsWith('spine-hover-') ? null : cur,
+                                cur?.key.startsWith('spine-hover-')
+                                  ? highlightBeforeSpineHover
+                                  : cur,
                               );
                             }
                           }}

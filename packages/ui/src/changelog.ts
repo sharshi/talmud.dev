@@ -20,6 +20,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-30',
+    title: 'See a section together with its Rashi and Tosafot',
+    body: 'On talmud.dev, when you point at a section on the bar beside the Gemara, the Rashi and Tosafot on that section now light up with it: Rashi in blue and Tosafot in rose. Open the section and they stay lit while you read. Choose one step of it and only the comments on that step stay lit.',
+  },
+  {
     date: '2026-12-29',
     title:
       'Photos of finds on Tanach are checked, and an icon stands in where a photo does not help',

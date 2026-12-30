@@ -35,6 +35,24 @@ export interface CommentaryAnchorIndex {
   pieceToSegs: Map<string, number[]>;
 }
 
+/** Every Rashi and Tosafot piece that glosses any segment from startSeg to
+ *  endSeg (inclusive), each listed once even when it spans several segments. */
+export function commentaryPiecesForSegments(
+  index: CommentaryAnchorIndex,
+  startSeg: number,
+  endSeg: number,
+): Record<Comm, string[]> {
+  const rashi = new Set<string>();
+  const tosafot = new Set<string>();
+  for (let s = startSeg; s <= endSeg; s++) {
+    const entry = index.segToPieces.get(s);
+    if (!entry) continue;
+    for (const k of entry.rashi) rashi.add(k);
+    for (const k of entry.tosafot) tosafot.add(k);
+  }
+  return { rashi: [...rashi], tosafot: [...tosafot] };
+}
+
 /** Extract the "S:P" piece key from a Talmud commentary ref. Sefaria stores
  *  Talmud Rashi/Tosafot as depth-2 arrays, and their canonical refs are
  *  "<Book> on <Tractate> <Daf>:S:P" — both numbers 1-based. We return them

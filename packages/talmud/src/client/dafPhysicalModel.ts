@@ -12,7 +12,7 @@
 
 import type { StatementSpine as StatementSpineData } from '../lib/typing/statementSpine';
 import { type BackgroundGroup, orderBackgroundGroups } from './backgroundGroups';
-import type { CommentaryAnchorIndex } from './commentaryAnchorIndex';
+import { type CommentaryAnchorIndex, commentaryPiecesForSegments } from './commentaryAnchorIndex';
 import { dafViewPiecesByProducer, dafViewVersion, dafViewWholeDafResult } from './dafViewStore';
 import { lang } from './i18n';
 import type { Section } from './shapes';
@@ -823,21 +823,14 @@ export function buildDafPhysicalSummary(params: {
     const segSpan = Math.max(1, endSeg - startSeg + 1);
 
     // 1. Commentators / Rishonim (Rashi + Tosafot + every Rishon in `rishonim` mark)
-    const rashiSet = new Set<string>();
-    const tosafotSet = new Set<string>();
-    if (commentaryIndex) {
-      for (let s = startSeg; s <= endSeg; s++) {
-        const entry = commentaryIndex.segToPieces.get(s);
-        if (!entry) continue;
-        for (const k of entry.rashi) rashiSet.add(k);
-        for (const k of entry.tosafot) tosafotSet.add(k);
-      }
-    }
+    const pieces = commentaryIndex
+      ? commentaryPiecesForSegments(commentaryIndex, startSeg, endSeg)
+      : { rashi: [], tosafot: [] };
     let rishonimComments = 0;
     const rishWorksSet = new Set<string>();
     const allWorksSet = new Set<string>();
-    if (rashiSet.size > 0) allWorksSet.add('Rashi');
-    if (tosafotSet.size > 0) allWorksSet.add('Tosafot');
+    if (pieces.rashi.length > 0) allWorksSet.add('Rashi');
+    if (pieces.tosafot.length > 0) allWorksSet.add('Tosafot');
 
     for (const r of rishonim) {
       const rs = r.segIdx ?? r.startSegIdx ?? -1;
@@ -857,8 +850,8 @@ export function buildDafPhysicalSummary(params: {
     totalRishonimComments += rishonimComments;
     // Combine Rashi + Tosafot + broader Rishonim breadth & comment volume
     const commScore =
-      rashiSet.size * 0.9 +
-      tosafotSet.size * 1.6 +
+      pieces.rashi.length * 0.9 +
+      pieces.tosafot.length * 1.6 +
       rishonimComments * 0.75 +
       rishWorksSet.size * 1.4;
 
@@ -909,8 +902,8 @@ export function buildDafPhysicalSummary(params: {
       overlappingStories.length > 0 ? aggadahShare * 2 + overlappingStories.length * 0.7 : 0;
 
     return {
-      rashiCount: rashiSet.size,
-      tosafotCount: tosafotSet.size,
+      rashiCount: pieces.rashi.length,
+      tosafotCount: pieces.tosafot.length,
       rishonimComments,
       rishonimWorks: Array.from(rishWorksSet),
       totalCommentatorWorks: allWorksSet.size,

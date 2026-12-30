@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { fetchCommentaryAnchorIndex } from '../src/client/commentaryAnchorIndex';
+import {
+  commentaryPiecesForSegments,
+  fetchCommentaryAnchorIndex,
+  indexFromPieceKeys,
+} from '../src/client/commentaryAnchorIndex';
 
 // The anchor index module pulls Sefaria links through getSefariaLinks. We
 // stub fetch so the test exercises the depth-2 ref parsing without touching
@@ -81,5 +85,35 @@ describe('commentaryAnchorIndex', () => {
     expect(idx.pieceToSegs.get('rashi:1:1')).toEqual([0]);
     expect(idx.pieceToSegs.get('rashi:1:2')).toEqual([0]);
     expect(idx.pieceToSegs.get('tosafot:5:2')).toEqual([4, 5, 6]);
+  });
+});
+
+describe('commentaryPiecesForSegments', () => {
+  it('includes both ends of the section and leaves out its neighbours', () => {
+    // Piece "S:P" glosses segment S-1.
+    const index = indexFromPieceKeys(['1:1', '2:1', '2:2', '4:1', '5:1'], ['3:1', '6:1']);
+    expect(commentaryPiecesForSegments(index, 1, 3)).toEqual({
+      rashi: ['2:1', '2:2', '4:1'],
+      tosafot: ['3:1'],
+    });
+  });
+
+  it('lists a comment once when it spans several segments of the section', () => {
+    const bucket = { rashi: ['5:1'], tosafot: ['5:2'] };
+    const index = {
+      segToPieces: new Map([
+        [4, bucket],
+        [5, bucket],
+      ]),
+      pieceToSegs: new Map<string, number[]>(),
+    };
+    expect(commentaryPiecesForSegments(index, 4, 5)).toEqual({ rashi: ['5:1'], tosafot: ['5:2'] });
+  });
+
+  it('is empty for a section no comment is linked to', () => {
+    expect(commentaryPiecesForSegments(indexFromPieceKeys(['1:1'], []), 3, 4)).toEqual({
+      rashi: [],
+      tosafot: [],
+    });
   });
 });
